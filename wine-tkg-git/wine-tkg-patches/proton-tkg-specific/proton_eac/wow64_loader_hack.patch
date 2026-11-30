@@ -7,18 +7,18 @@ The EAC, in some games, expects the 64-bit loader to be named wine64.
 This is just a temporary fix until EAC gets updated.
 ---
  configure.ac             | 11 +++++++++--
- dlls/ntdll/unix/loader.c | 15 +++++++++++++++
+ dlls/ntdll/unix/loader.c | 11 +++++++++++
  loader/Makefile.in       |  8 ++++++++
- 3 files changed, 32 insertions(+), 2 deletions(-)
+ 3 files changed, 28 insertions(+), 2 deletions(-)
 
 diff --git a/configure.ac b/configure.ac
 index dd139950e10..c03a5c8e760 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -2033,7 +2033,13 @@ fi
- 
- dnl **** Platform-specific checks ****
- 
+@@ -963,7 +963,13 @@ AC_SUBST(UNIXDLLFLAGS,"-fPIC")
+ AC_SUBST(UNIXLDFLAGS,["-shared -Wl,-Bsymbolic -Wl,-soname,\$(UNIXLIB)"])
+ AC_SUBST(TOP_INSTALL_LIB,"")
+ AC_SUBST(TOP_INSTALL_DEV,"")
 -AC_SUBST(WINELOADER_PROGRAMS,"wine")
 +case "$HOST_ARCH,$PE_ARCHS" in
 +  x86_64,i386) wine_binary="wine" ;;
@@ -27,9 +27,9 @@ index dd139950e10..c03a5c8e760 100644
 +esac
 +test "$wine_binary" = wine || WINE_IGNORE_FILE(loader/wine)
 +AC_SUBST(WINELOADER_PROGRAMS,"$wine_binary")
- 
- case $host_os in
-   linux*)
+ AC_SUBST(WINELOADER_LDFLAGS,"")
+ AC_SUBST(WINEPRELOADER_LDFLAGS,"")
+ LIBEXT="so"
 @@ -2046,7 +2052,8 @@ esac
  
  if test "$wine_use_preloader" = "yes"
@@ -44,30 +44,24 @@ diff --git a/dlls/ntdll/unix/loader.c b/dlls/ntdll/unix/loader.c
 index 0bade5b35f0..38c16598822 100644
 --- a/dlls/ntdll/unix/loader.c
 +++ b/dlls/ntdll/unix/loader.c
-@@ -476,7 +476,11 @@ static void init_paths(void)
- 
-     if ((build_dir = remove_tail( ntdll_dir, "/dlls/ntdll" )))
+@@ -391,6 +391,8 @@ static void init_paths(void)
      {
-+#ifdef _WIN64
+ #if defined(__APPLE__) && defined(__aarch64__)
+         wineloader = build_path( build_dir, "loader/wine.app/Contents/MacOS/wine" );
++#elif defined(_WIN64)
 +        wineloader = build_path( build_dir, "loader/wine64" );
-+#else
+ #else
          wineloader = build_path( build_dir, "loader/wine" );
-+#endif
-         alt_build_dir = realpath_dirname( build_path( build_dir, "loader-wow64" ));
-     }
-     else
-@@ -484,7 +488,11 @@ static void init_paths(void)
-         if (!(dll_dir = remove_tail( ntdll_dir, get_so_dir(current_machine) ))) dll_dir = ntdll_dir;
-         bin_dir = build_relative_path( dll_dir, LIBDIR "/wine", BINDIR );
+ #endif
+@@ -403,6 +405,8 @@ static void init_paths(void)
          data_dir = build_relative_path( dll_dir, LIBDIR "/wine", DATADIR "/wine" );
-+#ifdef _WIN64
+ #if defined(__APPLE__) && defined(__aarch64__)
+         wineloader = build_path( ntdll_dir, "wine.app/Contents/MacOS/wine" );
++#elif defined(_WIN64)
 +        wineloader = build_path( ntdll_dir, "wine64" );
-+#else
+ #else
          wineloader = build_path( ntdll_dir, "wine" );
-+#endif
-     }
- 
-     set_dll_path();
+ #endif
 @@ -514,10 +522,17 @@ char *get_alternate_wineloader( WORD machine )
          machine = get_alt_machine( current_machine );
      }
